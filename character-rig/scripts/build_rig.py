@@ -338,6 +338,8 @@ def require_inside(image, box, name):
 
 def build(layout_path, out, animations=None):
     layout = read_json(layout_path)
+    if animations is None:
+        animations = layout.get("animations")
     directory = layout_path.parent
     size = tuple(layout["canvas"])
     reference = layout["reference"]
@@ -362,11 +364,12 @@ def build(layout_path, out, animations=None):
         layers[name], boxes[name] = image, box
 
     spine = spine_data(layout, boxes, layers, animations)
+    has_meshes = any("mesh" in layer for layer in layout["layers"])
     change = layout.get("cuff_edit")
     if change is None:
         save_spine(out / "base", spine, layers, boxes)
         backdrop(render(layout, layers, padding=PREVIEW_PADDING), "#e1e8ef").save(out / "setup.png")
-        if "test_motion" in layout:
+        if "test_motion" in layout and not has_meshes:
             angle = layout["test_motion"]["angle"]
             backdrop(render(layout, layers, angle, padding=PREVIEW_PADDING), "#33465d").save(out / "elbow-test.png")
         return
@@ -381,8 +384,10 @@ def build(layout_path, out, animations=None):
     require_inside(merged, boxes[name], name)
     revised = {**layers, name: merged}
     save_spine(out / "base", spine, layers, boxes)
-    save_spine(out / "wide", spine, revised, boxes)
-    save_previews(out, layout, layers, revised)
+    revised_spine = spine_data(layout, boxes, revised, animations) if "mesh" in layer else spine
+    save_spine(out / "wide", revised_spine, revised, boxes)
+    if not has_meshes and "test_motion" in layout:
+        save_previews(out, layout, layers, revised)
 
 
 def place_input(directory, source, size):

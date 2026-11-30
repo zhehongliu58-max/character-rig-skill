@@ -1,39 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { writeFile } from "node:fs/promises";
+import { captureMotion, loadExport } from "../../character-rig/scripts/capture_spine.mjs";
 
 const [runtimeEntry, folder, capturePath] = process.argv.slice(2);
-const { AnimationState, AnimationStateData, MeshAttachment, Physics, RegionAttachment, Skeleton, SkeletonJson } =
-  await import(pathToFileURL(resolve(runtimeEntry)));
-const rig = JSON.parse(await readFile(join(folder, "skeleton.json"), "utf8"));
-const regions = new Map();
-for (const slot of rig.slots) {
-  const png = await readFile(join(folder, "images", `${slot.attachment}.png`));
-  assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
-  assert.equal(png[25], 6, "Each source must be RGBA");
-  const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
-  regions.set(slot.attachment, {
-    width, height, originalWidth: width, originalHeight: height, offsetX: 0, offsetY: 0,
-    u: 0, v: 0, u2: 1, v2: 1, degrees: 0,
-  });
-}
-const reader = new SkeletonJson({
-  newRegionAttachment(_skin, name, path) {
-    const attachment = new RegionAttachment(name, path);
-    assert.ok(regions.has(path), `Missing region ${path}`);
-    attachment.region = regions.get(path);
-    return attachment;
-  },
-  newMeshAttachment(_skin, name, path) {
-    assert.ok(regions.has(path), `Missing mesh texture ${path}`);
-    const attachment = new MeshAttachment(name, path);
-    attachment.region = regions.get(path);
-    return attachment;
-  },
-});
-const data = reader.readSkeletonData(rig);
-const skeleton = new Skeleton(data);
+const exported = await loadExport(runtimeEntry, folder);
+const { data, skeleton, runtime: { MeshAttachment } } = exported;
 assert.equal(skeleton.bones.length, 18);
 assert.equal(skeleton.slots.length, 12);
 const meshNames = skeleton.slots.filter(slot => slot.getAttachment() instanceof MeshAttachment)
@@ -56,37 +27,10 @@ assert.deepEqual(data.animations.map(anim => anim.name).sort(), ["idle", "joint_
 const capture = {};
 for (const clip of data.animations) {
   const samples = 32;
-  const frames = [];
-  const markers = [];
-  for (let i = 0; i <= samples; i++) {
-    skeleton.setToSetupPose();
-    const state = new AnimationState(new AnimationStateData(data));
-    state.setAnimation(0, clip.name, false);
-    state.update(clip.duration * i / samples);
-    state.apply(skeleton);
-    skeleton.updateWorldTransform(Physics.none);
-    const frame = {};
-    for (const slot of skeleton.drawOrder) {
-      const attachment = slot.getAttachment();
-      assert.equal(attachment.width, attachment.region.width);
-      assert.equal(attachment.height, attachment.region.height);
-      if (attachment instanceof MeshAttachment) {
-        const world = new Float32Array(attachment.worldVerticesLength);
-        attachment.computeWorldVertices(slot, 0, world.length, world, 0, 2);
-        assert.ok(world.every(Number.isFinite));
-        frame[slot.data.name] = Array.from(world);
-      } else {
-        const corners = new Float32Array(8);
-        attachment.computeWorldVertices(slot, corners, 0, 2);
-        assert.ok(corners.every(Number.isFinite));
-        frame[slot.data.name] = Array.from(corners);
-      }
-    }
-    frames.push(frame);
-    markers.push(Object.fromEntries(skeleton.bones.map(b => [b.data.name, [b.worldX, b.worldY]])));
-  }
+  const times = Array.from({ length: samples + 1 }, (_, i) => clip.duration * i / samples);
+  const { frames, markers } = captureMotion(exported, clip, times);
   for (const name of Object.keys(frames[0])) {
-    frames[0][name].forEach((v, i) => assert.ok(Math.abs(v - frames.at(-1)[name][i]) < .05));
+    frames[0][name].points.forEach((v, i) => assert.ok(Math.abs(v - frames.at(-1)[name].points[i]) < .05));
   }
   if (clip.name === "walk") {
     for (const name of ["near_boot", "far_boot", "near_hand", "far_hand"]) {

@@ -10,6 +10,8 @@ Give Codex one character image. It records the character's design, prepares indi
 
 The [Trail Courier example](examples/trail-courier/README.md) is a full-body, right-facing side-view rig with idle, an in-place walk, and a joint test.
 
+For your own rig, use [motion review](character-rig/references/motion-review.md) to render the exported motion, inspect a whole cycle and zoom in on crossing limbs.
+
 ## Install the Codex skill
 
 Copy the entire [`character-rig`](character-rig) folder into your target project's `.agents/skills/` directory. In Codex, invoke `$character-rig`, attach your reference, and describe the pose or the part you want to move. The skill works with the image-generation tool available in your session or with locally supplied PNGs and masks. Set up Python dependencies using the checkout instructions below.
