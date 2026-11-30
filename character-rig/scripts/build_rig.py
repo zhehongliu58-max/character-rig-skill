@@ -164,7 +164,7 @@ def rounded(number):
     return round(float(number), 5) or 0
 
 
-def spine_data(layout, boxes):
+def spine_data(layout, boxes, animations=None):
     bones, positions, angles = bone_geometry(layout)
     slots = []
     skin = {}
@@ -176,23 +176,25 @@ def spine_data(layout, boxes):
         local = rotate(-angles[bone]) @ (center - positions[bone])
         skin[name] = {name: {"type": "region", "x": rounded(local[0]), "y": rounded(local[1]),
                              "rotation": rounded(-angles[bone]), "width": x1 - x0, "height": y1 - y0}}
-    test_bone = layout["test_motion"]["bone"]
-    bend = layout["test_motion"]["angle"]
-    timeline = [{"time": 0, "value": 0}, {"time": 0.72, "value": bend},
-                {"time": 1.08, "value": bend}, {"time": 1.8, "value": 0}]
+    if animations is None:
+        test_bone = layout["test_motion"]["bone"]
+        bend = layout["test_motion"]["angle"]
+        timeline = [{"time": 0, "value": 0}, {"time": 0.72, "value": bend},
+                    {"time": 1.08, "value": bend}, {"time": 1.8, "value": 0}]
+        animations = {"bend": {"bones": {test_bone: {"rotate": timeline}}}}
     return {
         "skeleton": {"spine": "4.2.00", "images": "./images/"},
         "bones": bones,
         "slots": slots,
         "skins": [{"name": "default", "attachments": skin}],
-        "animations": {"bend": {"bones": {test_bone: {"rotate": timeline}}}},
+        "animations": animations,
     }
 
 
 def render(layout, layers, angle=0, padding=0):
     canvas = Image.new("RGBA", tuple(n + 2 * padding for n in layout["canvas"]))
     pose = {}
-    test_bone = layout["test_motion"]["bone"]
+    test_bone = layout.get("test_motion", {}).get("bone")
     for bone in layout["bones"]:
         start = np.asarray(bone["start"])
         matrix, offset = pose.get(bone.get("parent"), (np.eye(2), np.zeros(2)))
@@ -272,7 +274,7 @@ def require_inside(image, box, name):
         raise ValueError(f"Artwork for {name} must fit its fixed texture rectangle: {box}; got {actual}")
 
 
-def build(layout_path, out):
+def build(layout_path, out, animations=None):
     layout = read_json(layout_path)
     directory = layout_path.parent
     size = tuple(layout["canvas"])
@@ -297,13 +299,14 @@ def build(layout_path, out):
         require_inside(image, box, name)
         layers[name], boxes[name] = image, box
 
-    spine = spine_data(layout, boxes)
+    spine = spine_data(layout, boxes, animations)
     change = layout.get("cuff_edit")
     if change is None:
         save_spine(out / "base", spine, layers, boxes)
-        angle = layout["test_motion"]["angle"]
         backdrop(render(layout, layers, padding=PREVIEW_PADDING), "#e1e8ef").save(out / "setup.png")
-        backdrop(render(layout, layers, angle, padding=PREVIEW_PADDING), "#33465d").save(out / "elbow-test.png")
+        if "test_motion" in layout:
+            angle = layout["test_motion"]["angle"]
+            backdrop(render(layout, layers, angle, padding=PREVIEW_PADDING), "#33465d").save(out / "elbow-test.png")
         return
     name = change["layer"]
     layer = next(item for item in layout["layers"] if item["name"] == name)

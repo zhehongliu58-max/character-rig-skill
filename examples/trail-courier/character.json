@@ -1,0 +1,15 @@
+{
+  "title": "Trail Courier",
+  "source_image": "inputs/reference.png",
+  "observed": {
+    "profile": "The head and torso face right. A single amber eye and the jaw are visible. The raised stride separates the two arms and boots.",
+    "design": "Orange bob, navy cap, ivory skeleton face, cream neck wrap, short petrol canvas jacket with brass buttons and one patch pocket, ivory long sleeves, red cuffs and gloves, ochre trousers and navy work boots.",
+    "near_side": "The near arm trails toward screen left and the near leg reaches toward screen right. The near jacket panels and the front leg are lighter.",
+    "far_side": "The far arm reaches forward and its shoulder disappears behind the jacket. The far thigh is partially hidden by the near leg."
+  },
+  "inferred": [
+    "The far upper arm was reconstructed from the visible jacket and sleeve.",
+    "The far thigh was reconstructed as a rounded ochre region with knee overlap.",
+    "Boot pivots sit at the top of the visible boot shafts to keep the rigid boot art joined to each shin."
+  ]
+}

@@ -8,6 +8,8 @@ Give Codex one character image. It records the character's design, prepares indi
 
 [看弯肘动画 / Elbow bend](examples/ivory-sleeve/result/bend.gif) · [看袖口细节 / Cuff close-up](examples/ivory-sleeve/result/cuff-detail.png)
 
+The [Trail Courier example](examples/trail-courier/README.md) is a full-body, right-facing side-view rig with idle, an in-place walk, and a joint test.
+
 ## Install the Codex skill
 
 Copy the entire [`character-rig`](character-rig) folder into your target project's `.agents/skills/` directory. In Codex, invoke `$character-rig`, attach your reference, and describe the pose or the part you want to move. The skill works with the image-generation tool available in your session or with locally supplied PNGs and masks. Set up Python dependencies using the checkout instructions below.

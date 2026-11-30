@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>骷髅巡路员 · 侧视角色测试</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; --panel: #18232e; --line: #35475b; --ink: #eef3fa; --muted: #aebdce; --accent: #f0ae6e; }
+    body { margin: 0; background: #101821; color: var(--ink); font-family: system-ui, "Microsoft YaHei", sans-serif; }
+    main { width: min(100% - 32px, 1040px); margin: 30px auto; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 15px; }
+    h1 { font-size: clamp(23px, 5vw, 34px); line-height: 1.16; margin: 0; }
+    .stats { color: var(--muted); font-size: 13px; text-align: right; }
+    .stage { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #dfebec; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
+    .console { margin-top: 12px; display: grid; gap: 14px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+    .row, .actions, .options { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row { justify-content: space-between; }
+    button, select { border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: #223141; padding: 8px 12px; font: inherit; }
+    button { cursor: pointer; }
+    button[aria-pressed="true"] { background: var(--accent); color: #161a21; border-color: var(--accent); }
+    input { accent-color: var(--accent); }
+    label { font-size: 13px; color: var(--muted); }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .scrub { display: flex; align-items: center; column-gap: 13px; }
+    #time { flex: 1 1 auto; }
+    output { min-width: 57px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+    #error { color: #ffc994; margin: 0; }
+    @media (max-width: 580px) { main { margin: 18px auto; } header { align-items: start; } .stats { max-width: 120px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>骷髅巡路员</h1><span id="stats" class="stats"></span></header>
+  <div class="stage"><canvas id="stage" width="960" height="600" aria-label="右朝侧视角色动作预览"></canvas></div>
+  <div class="console">
+    <div class="row">
+      <div class="actions" aria-label="测试动作">
+        <button type="button" data-action="idle" aria-pressed="false">待机</button>
+        <button type="button" data-action="walk" aria-pressed="true">原地走路</button>
+        <button type="button" data-action="joint_test" aria-pressed="false">抬手屈膝</button>
+        <button type="button" id="play" aria-label="播放或暂停">暂停</button>
+      </div>
+      <div class="options">
+        <label for="speed">速度</label>
+        <select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select>
+        <label><input type="checkbox" id="bones"> 显示骨骼</label>
+      </div>
+    </div>
+    <label class="scrub" for="time">进度 <input id="time" type="range" min="0" max="1000" value="0"> <output id="clock">0.00 s</output></label>
+    <p id="error" role="status" hidden></p>
+  </div>
+</main>
+<script>
+const rig = __RIG__;
+const textures = __TEXTURES__;
+const stage = document.querySelector("#stage");
+const ctx = stage.getContext("2d");
+const timeField = document.querySelector("#time");
+const clock = document.querySelector("#clock");
+const playButton = document.querySelector("#play");
+const choices = [...document.querySelectorAll("[data-action]")];
+const images = new Map();
+const angles = Math.PI / 180;
+const skin = rig.skins[0].attachments;
+const lengths = Object.fromEntries(Object.entries(rig.animations).map(([name, action]) => [
+  name, Math.max(...Object.values(action.bones).flatMap(tracks =>
+    Object.values(tracks).map(keys => keys[keys.length - 1].time))),
+]));
+let action = "walk";
+let time = 0;
+let previous;
+let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function lerpTrack(keys, field, seconds) {
+  if (!keys) return 0;
+  const i = keys.findIndex(key => key.time >= seconds);
+  if (i === 0) return keys[0][field];
+  if (i < 0) return keys[keys.length - 1][field];
+  const a = keys[i - 1], b = keys[i];
+  return a[field] + (b[field] - a[field]) * (seconds - a.time) / (b.time - a.time);
+}
+
+function bonePose(seconds) {
+  const tracks = rig.animations[action].bones;
+  const poses = new Map();
+  for (const bone of rig.bones) {
+    const keys = tracks[bone.name];
+    let x = bone.x + lerpTrack(keys?.translate, "x", seconds);
+    let y = bone.y + lerpTrack(keys?.translate, "y", seconds);
+    let angle = (bone.rotation + lerpTrack(keys?.rotate, "value", seconds)) * angles;
+    const parent = poses.get(bone.parent);
+    if (parent) {
+      [x, y] = [parent.x + parent.cos * x - parent.sin * y, parent.y + parent.sin * x + parent.cos * y];
+      angle += parent.angle;
+    }
+    poses.set(bone.name, { x, y, angle, cos: Math.cos(angle), sin: Math.sin(angle) });
+  }
+  return poses;
+}
+
+function paint(seconds) {
+  const { width, height } = stage;
+  const scale = Math.min((width - 92) / 1050, (height - 54) / 1410);
+  const ground = height - 44;
+  const origin = [(width - 1120 * scale) / 2, ground + 58 * scale];
+  const floor = 58;
+  const poses = bonePose(seconds);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#dfebec";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#c7dbdd";
+  ctx.fillRect(0, ground, width, height - ground);
+  ctx.strokeStyle = "#a3bec1";
+  ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(width, ground); ctx.stroke();
+  ctx.save();
+  ctx.translate(...origin);
+  ctx.scale(scale, -scale);
+  ctx.fillStyle = "#a4bec0";
+  ctx.beginPath(); ctx.ellipse(615, floor, 220, 12, 0, 0, 2 * Math.PI); ctx.fill();
+  for (const slot of rig.slots) {
+    const pose = poses.get(slot.bone);
+    const region = skin[slot.name][slot.attachment];
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angle);
+    ctx.translate(region.x, region.y);
+    ctx.rotate(region.rotation * angles);
+    ctx.scale(1, -1);
+    ctx.drawImage(images.get(slot.attachment), -region.width / 2, -region.height / 2, region.width, region.height);
+    ctx.restore();
+  }
+  if (document.querySelector("#bones").checked) {
+    ctx.lineWidth = 4 / scale;
+    for (const bone of rig.bones) {
+      if (bone.name === "root") continue;
+      const pose = poses.get(bone.name), parent = poses.get(bone.parent);
+      ctx.strokeStyle = bone.name.startsWith("far") ? "#71c0fa" : "#ffdc82";
+      ctx.fillStyle = "#243644";
+      ctx.beginPath(); ctx.arc(pose.x, pose.y, 7 / scale, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      if (bone.parent !== "root") {
+        ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(pose.x, pose.y); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function setPlaying(value) {
+  playing = value;
+  playButton.textContent = playing ? "暂停" : "播放";
+}
+
+function animate(now) {
+  if (previous !== undefined && playing) {
+    const speed = Number(document.querySelector("#speed").value);
+    time = (time + Math.min((now - previous) / 1000, .05) * speed) % lengths[action];
+  }
+  previous = now;
+  paint(time);
+  timeField.value = Math.round(1000 * time / lengths[action]);
+  clock.textContent = `${time.toFixed(2)} s`;
+  requestAnimationFrame(animate);
+}
+
+playButton.addEventListener("click", () => setPlaying(!playing));
+for (const button of choices) {
+  button.addEventListener("click", () => {
+    action = button.dataset.action;
+    time = 0;
+    for (const option of choices) option.setAttribute("aria-pressed", String(option === button));
+  });
+}
+timeField.addEventListener("input", () => {
+  setPlaying(false);
+  time = Number(timeField.value) * lengths[action] / 1000;
+});
+setPlaying(playing);
+document.querySelector("#stats").textContent = `${rig.bones.length} 根骨骼 · ${rig.slots.length} 张透明贴图`;
+Promise.all(Object.entries(textures).map(([name, data]) => {
+  const image = new Image();
+  image.src = "data:image/png;base64," + data;
+  images.set(name, image);
+  return image.decode();
+})).then(() => requestAnimationFrame(animate)).catch(() => {
+  const notice = document.querySelector("#error");
+  notice.textContent = "有贴图加载失败。请确认 HTML 文件下载完整。";
+  notice.hidden = false;
+});
+</script>
+</body>
+</html>
