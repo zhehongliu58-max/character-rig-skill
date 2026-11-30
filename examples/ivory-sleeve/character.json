@@ -1,0 +1,15 @@
+{
+  "source_image": "inputs/reference.png",
+  "side_convention": "Character's anatomical right is on the viewer's left.",
+  "observed": {
+    "framing": "Front-facing waist-up character, angled only at the arms. The anatomical right arm extends diagonally down toward the viewer's left. The other arm is down.",
+    "face_and_hair": "Short swept dark teal bob, olive-green eyes, light freckles across the nose, small rectangular brass clip at the viewer's right temple.",
+    "clothing": "Fitted deep blue-green vest with blue piping, brass buttons and brown belt. Warm cream long sleeves with muted taupe creases, dark outlines, and a brass stripe between two navy bands on each cuff. Both gloves are dark blue-green.",
+    "forearm": "Extended forearm tapers to a narrow cuff. The cuff follows the same diagonal as the forearm. The hand starts immediately beyond the cream cuff."
+  },
+  "inferred_for_motion": {
+    "right_elbow": "A rounded continuation under the upper-arm artwork closes the elbow as the sleeve turns. Its hidden shape is an assumption.",
+    "right_wrist": "The test reuses the visible gloved hand. Cuff and glove overlap lightly so a wider cuff can keep the same wrist center."
+  },
+  "preserve_during_cuff_edit": ["elbow and wrist coordinates", "forearm axis", "ivory material", "navy-brass-navy trim", "the rest of the forearm and the three other textures"]
+}

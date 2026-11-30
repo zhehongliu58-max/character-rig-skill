@@ -1,0 +1,142 @@
+{
+  "skeleton": {
+    "spine": "4.2.00",
+    "images": "./images/"
+  },
+  "bones": [
+    {
+      "name": "root",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "length": 0
+    },
+    {
+      "name": "body",
+      "x": 768.0,
+      "y": 688.0,
+      "rotation": 0,
+      "length": 0,
+      "parent": "root"
+    },
+    {
+      "name": "right_upper_arm",
+      "x": -143.0,
+      "y": 48.0,
+      "rotation": -131.84928,
+      "length": 308.76528,
+      "parent": "body"
+    },
+    {
+      "name": "right_forearm",
+      "x": 308.76528,
+      "y": 0,
+      "rotation": -4.34145,
+      "length": 306.24337,
+      "parent": "right_upper_arm"
+    },
+    {
+      "name": "right_hand",
+      "x": 306.24337,
+      "y": 0,
+      "rotation": -3.54671,
+      "length": 128.42508,
+      "parent": "right_forearm"
+    }
+  ],
+  "slots": [
+    {
+      "name": "right_hand",
+      "bone": "right_hand",
+      "attachment": "right_hand"
+    },
+    {
+      "name": "right_forearm",
+      "bone": "right_forearm",
+      "attachment": "right_forearm"
+    },
+    {
+      "name": "right_upper_arm",
+      "bone": "right_upper_arm",
+      "attachment": "right_upper_arm"
+    },
+    {
+      "name": "body",
+      "bone": "body",
+      "attachment": "body"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "right_hand": {
+          "right_hand": {
+            "type": "region",
+            "x": 110.2822,
+            "y": 4.88222,
+            "rotation": 139.73744,
+            "width": 194,
+            "height": 192
+          }
+        },
+        "right_forearm": {
+          "right_forearm": {
+            "type": "region",
+            "x": 127.76767,
+            "y": 11.85005,
+            "rotation": 136.19073,
+            "width": 426,
+            "height": 398
+          }
+        },
+        "right_upper_arm": {
+          "right_upper_arm": {
+            "type": "region",
+            "x": 130.0049,
+            "y": 0.98781,
+            "rotation": 131.84928,
+            "width": 336,
+            "height": 361
+          }
+        },
+        "body": {
+          "body": {
+            "type": "region",
+            "x": 81.0,
+            "y": -65.0,
+            "rotation": 0,
+            "width": 500,
+            "height": 1226
+          }
+        }
+      }
+    }
+  ],
+  "animations": {
+    "bend": {
+      "bones": {
+        "right_forearm": {
+          "rotate": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 0.72,
+              "value": -64
+            },
+            {
+              "time": 1.08,
+              "value": -64
+            },
+            {
+              "time": 1.8,
+              "value": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

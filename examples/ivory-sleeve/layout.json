@@ -1,0 +1,48 @@
+{
+  "canvas": [1254, 1254],
+  "reference": {
+    "image": "inputs/reference.png",
+    "background": {"rgb": [39, 59, 83], "distance": [6, 10]}
+  },
+  "bones": [
+    {"name": "root", "start": [0, 1254]},
+    {"name": "body", "parent": "root", "start": [768, 566]},
+    {"name": "right_upper_arm", "parent": "body", "start": [625, 518], "end": [419, 748]},
+    {"name": "right_forearm", "parent": "right_upper_arm", "start": [419, 748], "end": [198, 960]},
+    {"name": "right_hand", "parent": "right_forearm", "start": [198, 960], "end": [100, 1043]}
+  ],
+  "layers": [
+    {
+      "name": "right_hand",
+      "bone": "right_hand",
+      "polygon": [[0, 947], [155, 948], [167, 941], [174, 944], [185, 952], [195, 962], [204, 973], [210, 985], [245, 1144], [0, 1144]]
+    },
+    {
+      "name": "right_forearm",
+      "bone": "right_forearm",
+      "image": "inputs/forearm.png",
+      "source_anchors": [[981, 323], [270, 1047]],
+      "target_anchors": [[419, 748], [198, 960]],
+      "width_scale": 1.21,
+      "clean_isolated": true,
+      "texture_box": [122, 646, 548, 1044]
+    },
+    {
+      "name": "right_upper_arm",
+      "bone": "right_upper_arm",
+      "polygon": [[560, 415], [688, 414], [704, 539], [666, 662], [464, 773], [451, 782], [436, 791], [423, 793], [409, 790], [394, 780], [386, 771], [378, 759], [374, 746], [374, 729], [379, 711], [390, 699], [406, 681], [431, 653], [452, 583]]
+    },
+    {
+      "name": "body",
+      "bone": "body",
+      "polygon": [[566, 0], [1148, 0], [1148, 1253], [548, 1253], [548, 946], [594, 847], [599, 733], [615, 648], [625, 622], [638, 592], [650, 549], [651, 497], [642, 449], [566, 443]]
+    }
+  ],
+  "test_motion": {"bone": "right_forearm", "angle": -64},
+  "detail_box": [33, 801, 385, 1110],
+  "cuff_edit": {
+    "layer": "right_forearm",
+    "replacement": {"image": "inputs/forearm-wide.png", "source_anchors": [[981, 323], [270, 1047]]},
+    "blend_band": [0.79, 0.855]
+  }
+}
