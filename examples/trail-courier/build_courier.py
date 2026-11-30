@@ -128,6 +128,8 @@ def motion_pose(name, phase, bones, base):
     angles["head"] = head
     for side, target in feet.items():
         set_leg(angles, bones, side, pelvis_y, target)
+        blend, thigh, shin = (f"{side}_{part}" for part in ("knee_blend", "thigh", "shin"))
+        angles[blend] = base[blend] + ((angles[thigh] - base[thigh]) + (angles[shin] - base[shin])) / 2
         angles[f"{side}_upper_arm"] = upper_arm[side]
         angles[f"{side}_forearm"] = forearm[side]
         hand = f"{side}_hand"

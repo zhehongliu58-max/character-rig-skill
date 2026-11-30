@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [runtimeEntry, folder, capturePath] = process.argv.slice(2);
-const { AnimationState, AnimationStateData, Physics, RegionAttachment, Skeleton, SkeletonJson } =
+const { AnimationState, AnimationStateData, MeshAttachment, Physics, RegionAttachment, Skeleton, SkeletonJson } =
   await import(pathToFileURL(resolve(runtimeEntry)));
 const rig = JSON.parse(await readFile(join(folder, "skeleton.json"), "utf8"));
 const regions = new Map();
@@ -25,11 +25,33 @@ const reader = new SkeletonJson({
     attachment.region = regions.get(path);
     return attachment;
   },
+  newMeshAttachment(_skin, name, path) {
+    assert.ok(regions.has(path), `Missing mesh texture ${path}`);
+    const attachment = new MeshAttachment(name, path);
+    attachment.region = regions.get(path);
+    return attachment;
+  },
 });
 const data = reader.readSkeletonData(rig);
 const skeleton = new Skeleton(data);
-assert.equal(skeleton.bones.length, 16);
-assert.equal(skeleton.slots.length, 14);
+assert.equal(skeleton.bones.length, 18);
+assert.equal(skeleton.slots.length, 12);
+const meshNames = skeleton.slots.filter(slot => slot.getAttachment() instanceof MeshAttachment)
+  .map(slot => slot.data.name);
+assert.deepEqual(meshNames, ["far_trouser", "near_trouser"]);
+for (const name of meshNames) {
+  const { bones } = skeleton.findSlot(name).getAttachment();
+  const helper = data.findBone(name.replace("_trouser", "_knee_blend")).index;
+  let blended = false;
+  let helperUsed = false;
+  for (let i = 0; i < bones.length;) {
+    const count = bones[i++];
+    blended ||= count > 1;
+    helperUsed ||= bones.slice(i, i + count).includes(helper);
+    i += count;
+  }
+  assert.ok(blended && helperUsed, `Missing knee weighting on ${name}`);
+}
 assert.deepEqual(data.animations.map(anim => anim.name).sort(), ["idle", "joint_test", "walk"]);
 const capture = {};
 for (const clip of data.animations) {
@@ -45,13 +67,20 @@ for (const clip of data.animations) {
     skeleton.updateWorldTransform(Physics.none);
     const frame = {};
     for (const slot of skeleton.drawOrder) {
-      const corners = new Float32Array(8);
       const attachment = slot.getAttachment();
       assert.equal(attachment.width, attachment.region.width);
       assert.equal(attachment.height, attachment.region.height);
-      attachment.computeWorldVertices(slot, corners, 0, 2);
-      assert.ok(corners.every(Number.isFinite));
-      frame[slot.data.name] = Array.from(corners);
+      if (attachment instanceof MeshAttachment) {
+        const world = new Float32Array(attachment.worldVerticesLength);
+        attachment.computeWorldVertices(slot, 0, world.length, world, 0, 2);
+        assert.ok(world.every(Number.isFinite));
+        frame[slot.data.name] = Array.from(world);
+      } else {
+        const corners = new Float32Array(8);
+        attachment.computeWorldVertices(slot, corners, 0, 2);
+        assert.ok(corners.every(Number.isFinite));
+        frame[slot.data.name] = Array.from(corners);
+      }
     }
     frames.push(frame);
     markers.push(Object.fromEntries(skeleton.bones.map(b => [b.data.name, [b.worldX, b.worldY]])));
@@ -86,4 +115,4 @@ for (const clip of data.animations) {
   capture[clip.name] = { duration: clip.duration, frames: frames.slice(0, -1) };
 }
 await writeFile(capturePath, JSON.stringify(capture));
-console.log("Spine Core 4.2 loaded 16 bones, 14 regions and 3 seamless motions.");
+console.log("Spine Core 4.2 loaded 18 bones, 10 rigid regions, 2 weighted trousers and 3 seamless motions.");

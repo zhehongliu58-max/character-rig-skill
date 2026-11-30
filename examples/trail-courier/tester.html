@@ -64,6 +64,7 @@ const choices = [...document.querySelectorAll("[data-action]")];
 const images = new Map();
 const angles = Math.PI / 180;
 const skin = rig.skins[0].attachments;
+let drawCharacter;
 const lengths = Object.fromEntries(Object.entries(rig.animations).map(([name, action]) => [
   name, Math.max(...Object.values(action.bones).flatMap(tracks =>
     Object.values(tracks).map(keys => keys[keys.length - 1].time))),
@@ -100,6 +101,126 @@ function bonePose(seconds) {
   return poses;
 }
 
+function meshPoints(values) {
+  const points = [];
+  for (let i = 0; i < values.length;) {
+    const count = values[i++];
+    const weights = [];
+    for (let j = 0; j < count; j++, i += 4) {
+      const [bone, x, y, weight] = values.slice(i, i + 4);
+      weights.push({ bone: rig.bones[bone].name, x, y, weight });
+    }
+    points.push(weights);
+  }
+  return points;
+}
+
+function renderer() {
+  const canvas = document.createElement("canvas");
+  canvas.width = stage.width;
+  canvas.height = stage.height;
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  if (!gl) throw new Error("这个浏览器无法使用 WebGL，请在支持 WebGL 的浏览器中打开，或查看走路 GIF。");
+  const program = gl.createProgram();
+  const attachShader = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, code);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+  };
+  attachShader(gl.VERTEX_SHADER, `
+    attribute vec2 point;
+    attribute vec2 uv;
+    uniform vec2 origin;
+    uniform vec2 size;
+    uniform float zoom;
+    varying vec2 texel;
+    void main() {
+      vec2 pixel = origin + point * vec2(zoom, -zoom);
+      gl_Position = vec4(pixel / size * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+      texel = uv;
+    }`);
+  attachShader(gl.FRAGMENT_SHADER, `
+    precision mediump float;
+    uniform sampler2D art;
+    varying vec2 texel;
+    void main() { gl_FragColor = texture2D(art, texel); }`);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.uniform2f(gl.getUniformLocation(program, "size"), canvas.width, canvas.height);
+  const originUniform = gl.getUniformLocation(program, "origin");
+  const zoomUniform = gl.getUniformLocation(program, "zoom");
+  const pointAttr = gl.getAttribLocation(program, "point");
+  const uvAttr = gl.getAttribLocation(program, "uv");
+  gl.enableVertexAttribArray(pointAttr);
+  gl.enableVertexAttribArray(uvAttr);
+
+  const slots = rig.slots.map(slot => {
+    const region = skin[slot.name][slot.attachment];
+    const deformed = region.type === "mesh";
+    const vertices = deformed ? meshPoints(region.vertices) : rigidPoints(slot.bone, region);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, images.get(slot.attachment));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const uv = makeBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(deformed ? region.uvs : [0, 0, 1, 0, 1, 1, 0, 1]));
+    const indices = new Uint16Array(deformed ? region.triangles : [0, 1, 2, 0, 2, 3]);
+    const index = makeBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, indices);
+    return { vertices, texture, uv, index, count: indices.length, positions: new Float32Array(2 * vertices.length) };
+  });
+  const dynamic = gl.createBuffer();
+  return (poses, origin, scale) => {
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(originUniform, ...origin);
+    gl.uniform1f(zoomUniform, scale);
+    for (const slot of slots) {
+      slot.vertices.forEach((weights, i) => {
+        let x = 0, y = 0;
+        for (const point of weights) {
+          const pose = poses.get(point.bone);
+          x += point.weight * (pose.x + pose.cos * point.x - pose.sin * point.y);
+          y += point.weight * (pose.y + pose.sin * point.x + pose.cos * point.y);
+        }
+        slot.positions[2 * i] = x;
+        slot.positions[2 * i + 1] = y;
+      });
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynamic);
+      gl.bufferData(gl.ARRAY_BUFFER, slot.positions, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(pointAttr, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, slot.uv);
+      gl.vertexAttribPointer(uvAttr, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, slot.index);
+      gl.bindTexture(gl.TEXTURE_2D, slot.texture);
+      gl.drawElements(gl.TRIANGLES, slot.count, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.flush();
+    ctx.drawImage(canvas, 0, 0);
+  };
+}
+
+function makeBuffer(gl, type, data) {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(type, buffer);
+  gl.bufferData(type, data, gl.STATIC_DRAW);
+  return buffer;
+}
+
+function rigidPoints(bone, region) {
+  const w = region.width / 2, h = region.height / 2;
+  const c = Math.cos(region.rotation * angles), s = Math.sin(region.rotation * angles);
+  return [[-w, h], [w, h], [w, -h], [-w, -h]].map(([x, y]) => [{
+    bone, x: region.x + c * x - s * y, y: region.y + s * x + c * y, weight: 1,
+  }]);
+}
+
 function paint(seconds) {
   const { width, height } = stage;
   const scale = Math.min((width - 92) / 1050, (height - 54) / 1410);
@@ -119,19 +240,12 @@ function paint(seconds) {
   ctx.scale(scale, -scale);
   ctx.fillStyle = "#a4bec0";
   ctx.beginPath(); ctx.ellipse(615, floor, 220, 12, 0, 0, 2 * Math.PI); ctx.fill();
-  for (const slot of rig.slots) {
-    const pose = poses.get(slot.bone);
-    const region = skin[slot.name][slot.attachment];
-    ctx.save();
-    ctx.translate(pose.x, pose.y);
-    ctx.rotate(pose.angle);
-    ctx.translate(region.x, region.y);
-    ctx.rotate(region.rotation * angles);
-    ctx.scale(1, -1);
-    ctx.drawImage(images.get(slot.attachment), -region.width / 2, -region.height / 2, region.width, region.height);
-    ctx.restore();
-  }
+  ctx.restore();
+  drawCharacter(poses, origin, scale);
   if (document.querySelector("#bones").checked) {
+    ctx.save();
+    ctx.translate(...origin);
+    ctx.scale(scale, -scale);
     ctx.lineWidth = 4 / scale;
     for (const bone of rig.bones) {
       if (bone.name === "root") continue;
@@ -143,8 +257,8 @@ function paint(seconds) {
         ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(pose.x, pose.y); ctx.stroke();
       }
     }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function setPlaying(value) {
@@ -183,9 +297,12 @@ Promise.all(Object.entries(textures).map(([name, data]) => {
   image.src = "data:image/png;base64," + data;
   images.set(name, image);
   return image.decode();
-})).then(() => requestAnimationFrame(animate)).catch(() => {
+})).then(() => {
+  drawCharacter = renderer();
+  requestAnimationFrame(animate);
+}).catch(error => {
   const notice = document.querySelector("#error");
-  notice.textContent = "有贴图加载失败。请确认 HTML 文件下载完整。";
+  notice.textContent = error.message || "有贴图加载失败。请确认 HTML 文件下载完整。";
   notice.hidden = false;
 });
 </script>

@@ -164,13 +164,75 @@ def rounded(number):
     return round(float(number), 5) or 0
 
 
-def spine_data(layout, boxes, animations=None):
+def mesh_grid(alpha, columns=6, rows=20):
+    """Cover the shirt or trouser silhouette with a narrow, triangulated strip."""
+    height, width = alpha.shape
+    ys = np.linspace(0, height, rows + 1)
+    grid = []
+    for i, y in enumerate(ys):
+        low = max(0, math.floor(ys[max(0, i - 1)]))
+        high = min(height, math.ceil(ys[min(rows, i + 1)]))
+        _, visible_x = np.nonzero(alpha[low:high] > 0)
+        left = max(0, visible_x.min() - 3) if visible_x.size else 0
+        right = min(width, visible_x.max() + 4) if visible_x.size else width
+        grid.append([(x, y) for x in np.linspace(left, right, columns + 1)])
+    border = ([(0, x) for x in range(columns + 1)] + [(y, columns) for y in range(1, rows + 1)]
+              + [(rows, x) for x in range(columns - 1, -1, -1)] + [(y, 0) for y in range(rows - 1, 0, -1)])
+    inside = [(y, x) for y in range(1, rows) for x in range(1, columns)]
+    ordered = border + inside
+    indices = {key: i for i, key in enumerate(ordered)}
+    triangles = []
+    for y in range(rows):
+        for x in range(columns):
+            a, b, c, d = (indices[item] for item in ((y, x), (y, x + 1), (y + 1, x + 1), (y + 1, x)))
+            triangles.extend((a, b, c, a, c, d))
+    return [grid[y][x] for y, x in ordered], triangles, len(border)
+
+
+def weighted_region(spec, texture, box, canvas_height, bones, positions, angles):
+    upper, lower = spec["bones"]
+    helper = spec.get("helper")
+    weight_radius = spec.get("radius", 80)
+    if weight_radius <= 0:
+        raise ValueError("Mesh weight radius must be positive")
+    numbers = {item["name"]: i for i, item in enumerate(bones)}
+    axis = rotate(angles[upper])[:, 0] + rotate(angles[lower])[:, 0]
+    axis /= np.linalg.norm(axis)
+    points, triangles, hull = mesh_grid(np.asarray(texture.getchannel("A")))
+    vertices, uvs = [], []
+    chain = (upper, helper, lower) if helper else (upper, lower)
+    inverse = {name: rotate(-angles[name]) for name in chain}
+    for x, y in points:
+        uvs.extend((round(x / texture.width, 7), round(y / texture.height, 7)))
+        point = np.array([box[0] + x, canvas_height - (box[1] + y)])
+        distance = float((point - positions[lower]) @ axis)
+        t = min(1, max(0, .5 + distance / (2 * weight_radius)))
+        left, right = upper, lower
+        if helper:
+            left, right = (upper, helper) if t < .5 else (helper, lower)
+            t = 2 * t if t < .5 else 2 * t - 1
+        weight = round(t * t * (3 - 2 * t), 6)
+        influences = [(bone, amount) for bone, amount in ((left, 1 - weight), (right, weight)) if amount]
+        vertices.append(len(influences))
+        for name, amount in influences:
+            dx, dy = inverse[name] @ (point - positions[name])
+            vertices.extend((numbers[name], rounded(dx), rounded(dy), round(amount, 6)))
+    return {"type": "mesh", "width": texture.width, "height": texture.height,
+            "uvs": uvs, "triangles": triangles, "vertices": vertices, "hull": hull}
+
+
+def spine_data(layout, boxes, layers, animations=None):
     bones, positions, angles = bone_geometry(layout)
     slots = []
     skin = {}
     for layer in layout["layers"]:
         name, bone = layer["name"], layer["bone"]
         slots.append({"name": name, "bone": bone, "attachment": name})
+        if "mesh" in layer:
+            region = weighted_region(layer["mesh"], layers[name].crop(boxes[name]), boxes[name],
+                                     layout["canvas"][1], bones, positions, angles)
+            skin[name] = {name: region}
+            continue
         x0, y0, x1, y1 = boxes[name]
         center = np.array([(x0 + x1) / 2, layout["canvas"][1] - (y0 + y1) / 2])
         local = rotate(-angles[bone]) @ (center - positions[bone])
@@ -299,7 +361,7 @@ def build(layout_path, out, animations=None):
         require_inside(image, box, name)
         layers[name], boxes[name] = image, box
 
-    spine = spine_data(layout, boxes, animations)
+    spine = spine_data(layout, boxes, layers, animations)
     change = layout.get("cuff_edit")
     if change is None:
         save_spine(out / "base", spine, layers, boxes)
