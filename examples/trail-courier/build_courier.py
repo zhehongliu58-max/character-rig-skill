@@ -10,6 +10,14 @@ sys.path.insert(0, str(DEMO.parents[1] / "character-rig" / "scripts"))
 from build_rig import build, read_json
 
 
+GROUND = 1253
+SOLE_POINTS = {
+    "near": [(822, 1254), (872, 1251), (918, 1241), (968, 1227), (1023, 1204)],
+    "far": [(174, 1231), (227, 1243), (270, 1248), (320, 1252), (375, 1250)],
+}
+BOOT_LEVEL = {"near": 14, "far": -5}
+
+
 def bone_angle(item):
     x, y = item["start"]
     end_x, end_y = item.get("end", (x + 1, y))
@@ -32,23 +40,69 @@ def ik_angles(hip, target, upper, lower):
     return math.degrees(first), math.degrees(second)
 
 
-def foot_cycle(phase, span):
+def smoothstep(amount):
+    amount = max(0, min(1, amount))
+    return amount * amount * (3 - 2 * amount)
+
+
+def sole_position(bones, side, x, pitch):
+    pivot_x, pivot_y = bones[f"{side}_boot"]["start"]
+    angle = math.radians(BOOT_LEVEL[side] + pitch)
+    c, s = math.cos(angle), math.sin(angle)
+    sole = [(px - pivot_x, py - pivot_y) for px, py in SOLE_POINTS[side]]
+    bottom = max(px * s + py * c for px, py in sole)
+    # Roll about the heel on landing and about the toe on push-off.
+    contact_x, contact_y = sole[0 if pitch < 0 else -1]
+    flat = math.radians(BOOT_LEVEL[side])
+    flat_x = contact_x * math.cos(flat) - contact_y * math.sin(flat)
+    rolled_x = contact_x * c - contact_y * s
+    heel, toe = sole[0], sole[-1]
+    center_x = ((heel[0] + toe[0]) * math.cos(flat) - (heel[1] + toe[1]) * math.sin(flat)) / 2
+    centerline = bones["pelvis"]["start"][0] + 36
+    return centerline + x - center_x + flat_x - rolled_x, GROUND - bottom, pitch
+
+
+def foot_cycle(bones, side, phase):
     phase %= 1
-    if phase < .60:
-        return span * (1 - 2 * phase / .60), 0, 0
-    swing = (phase - .60) / .40
-    ease = swing * swing * (3 - 2 * swing)
-    return span * (2 * ease - 1), -94 * math.sin(math.pi * swing), 13 * math.sin(2 * math.pi * swing)
+    support = .61
+    half_step = 159
+    heel_pitch = -12
+    toe_pitch = 20
+    if phase < support:
+        stance = phase / support
+        landing = 1 - smoothstep(stance / .19)
+        push_off = smoothstep((stance - .66) / .34)
+        pitch = heel_pitch * landing + toe_pitch * push_off
+        return sole_position(bones, side, half_step * (1 - 2 * stance), pitch)
+
+    swing = (phase - support) / (1 - support)
+    start = sole_position(bones, side, -half_step, toe_pitch)
+    end = sole_position(bones, side, half_step, heel_pitch)
+    progress = smoothstep(swing)
+    x = start[0] + progress * (end[0] - start[0])
+    y = start[1] + progress * (end[1] - start[1]) - 76 * math.sin(math.pi * swing) ** 2
+    pitch = toe_pitch + smoothstep(swing / .83) * (heel_pitch - toe_pitch)
+    return x, y, pitch
 
 
-def set_leg(angles, bones, side, pelvis_y, x, height, rock):
+def fit_pelvis(bones, feet, preferred, reserve):
+    minimum_y = preferred
+    for side, (x, y, _) in feet.items():
+        thigh = bones[f"{side}_thigh"]
+        hip_x, hip_y = thigh["start"]
+        reach = bone_length(thigh) + bone_length(bones[f"{side}_shin"]) - reserve
+        clearance = math.sqrt(max(0, reach**2 - (x - hip_x)**2))
+        minimum_y = max(minimum_y, y - hip_y - clearance)
+    return minimum_y
+
+
+def set_leg(angles, bones, side, pelvis_y, target):
     thigh, shin, boot = (f"{side}_{piece}" for piece in ("thigh", "shin", "boot"))
     hip_x, hip_y = bones[thigh]["start"]
-    floor_y = {"near": 1070, "far": 1057}[side]
-    angles[thigh], angles[shin] = ik_angles((hip_x, hip_y + pelvis_y), (hip_x + x, floor_y + height),
+    x, y, pitch = target
+    angles[thigh], angles[shin] = ik_angles((hip_x, hip_y + pelvis_y), (x, y),
                                           bone_length(bones[thigh]), bone_length(bones[shin]))
-    level_correction = {"near": 11, "far": -3}[side]
-    angles[boot] = bone_angle(bones[boot]) + level_correction + rock
+    angles[boot] = bone_angle(bones[boot]) + BOOT_LEVEL[side] + pitch
 
 
 def motion_pose(name, phase, bones, base):
@@ -56,23 +110,24 @@ def motion_pose(name, phase, bones, base):
     stride = math.cos(2 * math.pi * phase)
     breathing = math.sin(2 * math.pi * phase)
     if name == "walk":
-        pelvis_y = -49 + 7 * math.cos(4 * math.pi * phase)
-        near_foot = foot_cycle(phase, 122)
-        far_foot = foot_cycle(phase + .5, 108)
+        feet = {"near": foot_cycle(bones, "near", phase),
+                "far": foot_cycle(bones, "far", phase + .5)}
+        pelvis_y = fit_pelvis(bones, feet, -87 + 8 * math.cos(4 * math.pi * phase), reserve=5)
         upper_arm = {"near": 96 + 35 * stride, "far": 92 - 35 * stride}
         forearm = {"near": 78 + 42 * stride, "far": 74 - 41 * stride}
         head = 4 * breathing
     else:
         reach = math.sin(math.pi * phase) ** 2 if name == "joint_test" else 0
-        pelvis_y = -58 + 3 * breathing + 9 * reach
-        near_foot = (78 + 110 * reach, -124 * reach, -11 * reach)
-        far_foot = (-72, 0, 0)
+        near_x, near_y, pitch = sole_position(bones, "near", 65 + 105 * reach, -11 * reach)
+        feet = {"near": (near_x, near_y - 128 * reach, pitch),
+                "far": sole_position(bones, "far", -55, 0)}
+        pelvis_y = fit_pelvis(bones, feet, -78 + 3 * breathing + 6 * reach, reserve=7)
         upper_arm = {"near": 100 - 33 * reach + 2 * breathing, "far": 82 + 20 * reach}
         forearm = {"near": 89 - 93 * reach + 2 * breathing, "far": 71 + 10 * reach}
         head = 2 * breathing - 6 * reach
     angles["head"] = head
-    for side, targets in (("near", near_foot), ("far", far_foot)):
-        set_leg(angles, bones, side, pelvis_y, *targets)
+    for side, target in feet.items():
+        set_leg(angles, bones, side, pelvis_y, target)
         angles[f"{side}_upper_arm"] = upper_arm[side]
         angles[f"{side}_forearm"] = forearm[side]
         hand = f"{side}_hand"

@@ -69,9 +69,10 @@ def make_previews(capture, source, out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime_capture", type=Path)
+    parser.add_argument("--source", type=Path, default=DEMO / "result" / "base")
     parser.add_argument("--output", type=Path, default=DEMO / "result")
     args = parser.parse_args()
-    source = DEMO / "result" / "base"
+    source = args.source
     rig = json.loads((source / "skeleton.json").read_text(encoding="utf-8"))
     capture = json.loads(args.runtime_capture.read_text(encoding="utf-8"))
     args.output.mkdir(parents=True, exist_ok=True)

@@ -64,6 +64,18 @@ for (const clip of data.animations) {
       const x = markers.map(frame => frame[name][0]);
       assert.ok(Math.max(...x) - Math.min(...x) > 125, `Walk movement of ${name}`);
     }
+    for (const [side, offset] of [["near", 0], ["far", 0.5]]) {
+      for (const [i, frame] of markers.entries()) {
+        const phase = (i / samples + offset) % 1;
+        if (phase < .12 || phase > .40) continue;
+        const hip = frame[`${side}_thigh`], knee = frame[`${side}_shin`], foot = frame[`${side}_boot`];
+        const upper = [knee[0] - hip[0], knee[1] - hip[1]];
+        const lower = [foot[0] - knee[0], foot[1] - knee[1]];
+        const cosine = (upper[0] * lower[0] + upper[1] * lower[1]) /
+          (Math.hypot(...upper) * Math.hypot(...lower));
+        assert.ok(cosine > Math.cos(29 * Math.PI / 180), `Crouched ${side} support leg at sample ${i}`);
+      }
+    }
   }
   if (clip.name === "joint_test") {
     for (const name of ["near_boot", "near_hand"]) {
