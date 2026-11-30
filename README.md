@@ -10,6 +10,8 @@ Give Codex one character image. It records the character's design, prepares indi
 
 The [Trail Courier example](examples/trail-courier/README.md) is a full-body, right-facing side-view rig with idle, an in-place walk, and a joint test.
 
+The [Forest Scout example](examples/forest-scout/README.md) starts from a new artwork and uses mesh deformation at both knees and elbows. It includes a self-contained action tester.
+
 For your own rig, use [motion review](character-rig/references/motion-review.md) to render the exported motion, inspect a whole cycle and zoom in on crossing limbs.
 
 ## Install the Codex skill

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>骷髅巡路员 · 侧视角色测试</title>
+  <title>__LABEL__ · 侧视角色测试</title>
   <style>
     * { box-sizing: border-box; }
     :root { color-scheme: dark; --panel: #18232e; --line: #35475b; --ink: #eef3fa; --muted: #aebdce; --accent: #f0ae6e; }
@@ -32,7 +32,7 @@
 </head>
 <body>
 <main>
-  <header><h1>骷髅巡路员</h1><span id="stats" class="stats"></span></header>
+  <header><h1>__LABEL__</h1><span id="stats" class="stats"></span></header>
   <div class="stage"><canvas id="stage" width="960" height="600" aria-label="右朝侧视角色动作预览"></canvas></div>
   <div class="console">
     <div class="row">
@@ -55,6 +55,7 @@
 <script>
 const rig = __RIG__;
 const textures = __TEXTURES__;
+const view = __VIEW__;
 const stage = document.querySelector("#stage");
 const ctx = stage.getContext("2d");
 const timeField = document.querySelector("#time");
@@ -225,8 +226,8 @@ function paint(seconds) {
   const { width, height } = stage;
   const scale = Math.min((width - 92) / 1050, (height - 54) / 1410);
   const ground = height - 44;
-  const origin = [(width - 1120 * scale) / 2, ground + 58 * scale];
-  const floor = 58;
+  const origin = [(width - view.width * scale) / 2, ground + view.floor * scale];
+  const floor = view.floor;
   const poses = bonePose(seconds);
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#dfebec";
@@ -239,7 +240,7 @@ function paint(seconds) {
   ctx.translate(...origin);
   ctx.scale(scale, -scale);
   ctx.fillStyle = "#a4bec0";
-  ctx.beginPath(); ctx.ellipse(615, floor, 220, 12, 0, 0, 2 * Math.PI); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(view.center, floor, 220, 12, 0, 0, 2 * Math.PI); ctx.fill();
   ctx.restore();
   drawCharacter(poses, origin, scale);
   if (document.querySelector("#bones").checked) {

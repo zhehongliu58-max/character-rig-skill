@@ -1,0 +1,15 @@
+{
+  "title": "林径巡查员",
+  "source_image": "inputs/reference.png",
+  "observed": {
+    "view": "Right-facing side profile; one visible eye. Near arm points behind, near leg points forward, far limbs counter-swing.",
+    "identity": "Human woman with short black-brown curls, small ochre ribbon, warm brown skin, and fine strong dark outlines.",
+    "clothes": "Short olive utility vest, dusty coral rolled sleeves with bare forearms, slate blue trousers, dark leather gloves, and reddish-brown lace-up ankle boots.",
+    "joints": "Both knees and elbows move visibly during a walk. The sleeves and skin at each elbow, and the fabric across each knee, are continuous surfaces.",
+    "depth": "The far trousers are slightly darker. The near trousers and arm must draw in front during passing poses."
+  },
+  "inferred": [
+    "A complete far trouser and arm reconstruct occluded hip and shoulder shapes in the same palette.",
+    "Pixels for the far shoulder and hip underlaps are inferred. Joint centers and the sole contact samples are manually annotated."
+  ]
+}

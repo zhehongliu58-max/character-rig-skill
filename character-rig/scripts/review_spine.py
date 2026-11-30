@@ -132,14 +132,21 @@ def save_gif(path, frames, times, loop):
                    duration=durations, **options)
 
 
-def save_review(out, name, clip, pictures, attachments, focus):
+def save_review(out, name, clip, pictures, attachments, focus, ground=None):
     stem = re.sub(r"[^\w-]+", "-", name).strip("-") or "motion"
     times, poses = clip["times"], clip["frames"]
     loop = len(poses) > 1 and same_pose(poses[0], poses[-1])
     size = (420, 420)
     origin, scale = viewport(poses, size, focus)
-    frames = [draw_frame(Image.new("RGBA", size, "#e2e9ec"), pose, pictures, attachments, origin, scale)
-              for pose in poses]
+    backdrop = Image.new("RGBA", size, "#e2e9ec")
+    if ground is not None:
+        floor = round(origin[1] - ground * scale)
+        draw = ImageDraw.Draw(backdrop)
+        if floor < size[1]:
+            draw.rectangle((0, max(0, floor), size[0], size[1]), fill="#cbdedb")
+        if 0 <= floor < size[1]:
+            draw.line((0, floor, size[0], floor), fill="#a5bfbb")
+    frames = [draw_frame(backdrop.copy(), pose, pictures, attachments, origin, scale) for pose in poses]
     save_gif(out / f"{stem}.gif", frames, times, loop)
     columns, tile, label_height = 6, 180, 18
     page_size = 36
@@ -162,6 +169,7 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--focus", nargs="+", help="Attachment slot names used to frame close-ups")
+    parser.add_argument("--ground", type=float, help="Spine world Y of the ground in pixels")
     args = parser.parse_args()
     art, skin = read_art(args.export)
     focus = set(args.focus or [])
@@ -171,4 +179,4 @@ if __name__ == "__main__":
     check_mesh_winding(capture, art, skin)
     args.output.mkdir(parents=True, exist_ok=True)
     for action, clip in capture.items():
-        save_review(args.output, action, clip, art, skin, focus)
+        save_review(args.output, action, clip, art, skin, focus, ground=args.ground)

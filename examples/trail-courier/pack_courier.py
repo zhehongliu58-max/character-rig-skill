@@ -1,35 +1,15 @@
 """Create a portable test page, Spine ZIP, and previews from verified runtime poses."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 from build_courier import DEMO
+from portable_rig import write_tester, write_spine_bundle
 from review_spine import check_mesh_winding, draw_frame, read_art
-
-
-def write_tester(source, out, rig):
-    encoded = {}
-    for slot in rig["slots"]:
-        name = slot["attachment"]
-        path = source / "images" / f"{name}.png"
-        encoded[name] = base64.b64encode(path.read_bytes()).decode("ascii")
-    page = (DEMO / "tester.html").read_text(encoding="utf-8")
-    out.write_text(page.replace("__RIG__", json.dumps(rig)).replace("__TEXTURES__", json.dumps(encoded)),
-                   encoding="utf-8")
-
-
-def write_spine_bundle(source, out, rig):
-    with ZipFile(out, "w", compression=ZIP_DEFLATED) as bundle:
-        bundle.write(source / "skeleton.json", "trail-courier/skeleton.json")
-        for slot in rig["slots"]:
-            relative = Path("images") / f"{slot['attachment']}.png"
-            bundle.write(source / relative, Path("trail-courier") / relative)
 
 
 def paint(frame, pictures, size, attachments):
@@ -75,6 +55,7 @@ if __name__ == "__main__":
     rig = json.loads((source / "skeleton.json").read_text(encoding="utf-8"))
     capture = json.loads(args.runtime_capture.read_text(encoding="utf-8"))
     args.output.mkdir(parents=True, exist_ok=True)
-    write_tester(source, args.output / "trail-courier-test.html", rig)
-    write_spine_bundle(source, args.output / "trail-courier-spine.zip", rig)
+    write_tester(source, args.output / "trail-courier-test.html", rig,
+                 "骷髅巡路员", {"width": 1120, "floor": 58, "center": 615})
+    write_spine_bundle(source, args.output / "trail-courier-spine.zip", rig, "trail-courier")
     make_previews(capture, source, args.output)

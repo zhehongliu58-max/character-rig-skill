@@ -1,5 +1,18 @@
 {
   "canvas": [1199, 1312],
+  "gait": {
+    "ground": 1253,
+    "sole": {
+      "near": [[822,1254],[872,1251],[918,1241],[968,1227],[1023,1204]],
+      "far": [[174,1231],[227,1243],[270,1248],[320,1252],[375,1250]]
+    },
+    "boot_level": {"near":14,"far":-5},
+    "center_offset": 36,
+    "half_step": 159,
+    "swing_clearance": 76,
+    "walk_pelvis": -87,
+    "idle_pelvis": -78
+  },
   "reference": {"image": "inputs/reference.png", "background": {"rgb": [111, 98, 160], "distance": [12, 21]}},
   "bones": [
     {"name":"root", "start":[0,1312]},

@@ -340,6 +340,9 @@ def build(layout_path, out, animations=None):
     layout = read_json(layout_path)
     if animations is None:
         animations = layout.get("animations")
+    if animations is None and "gait" in layout:
+        from side_walk import make_motions
+        animations = make_motions(layout)
     directory = layout_path.parent
     size = tuple(layout["canvas"])
     reference = layout["reference"]
