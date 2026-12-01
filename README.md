@@ -8,6 +8,8 @@ Turn one full-body side-view character image into a Spine 4.2 rig with transpare
 
 [打开林径巡查员测试页](examples/forest-scout/result/forest-scout-test.html) · [下载 Spine 资源包](examples/forest-scout/result/forest-scout-spine.zip) · [查看从原图到资源的记录](examples/forest-scout/README.md)
 
+同一个林径巡查员 ZIP 也包含 Godot 测试工程、骨架和已打包的纹理图集。解压后一次性安装官方 Spine 扩展，打开 `forest-scout/godot/project.godot`，用 A/D 或左右方向键试走。 [Godot 安装说明](examples/forest-scout/godot/README.md)
+
 The automatic gait has been tested on full-body, right-facing human bipeds. [Forest Scout](examples/forest-scout/README.md) uses continuous meshes across both knees and elbows. [Trail Courier](examples/trail-courier/README.md) is a second full-body example. The [motion review](character-rig/references/motion-review.md) shows how the skill checks the actual export and inspects crossing limbs.
 
 ## Install the Codex skill
@@ -34,7 +36,7 @@ npm install --prefix ./build/spine-runtime --ignore-scripts @esotericsoftware/sp
 python character-rig/scripts/build_rig.py examples/forest-scout/layout.json ./build/forest-scout
 node character-rig/scripts/capture_spine.mjs ./build/spine-runtime/node_modules/@esotericsoftware/spine-core/dist/index.js ./build/forest-scout/base ./build/forest-scout-motion.json walk
 python character-rig/scripts/review_spine.py ./build/forest-scout/base ./build/forest-scout-motion.json ./build/forest-scout-review --ground 44
-python character-rig/scripts/portable_rig.py ./build/forest-scout/base examples/forest-scout/layout.json ./build/forest-scout forest-scout "Forest Scout"
+python character-rig/scripts/portable_rig.py ./build/forest-scout/base examples/forest-scout/layout.json ./build/forest-scout forest-scout "Forest Scout" --godot-demo examples/forest-scout/godot
 ```
 
 To open the rig in Spine 4.2, unpack the ZIP, import its `skeleton.json` with **Import Data**, and keep its `images/` folder beside the JSON. [Spine import documentation](https://esotericsoftware.com/spine-import)

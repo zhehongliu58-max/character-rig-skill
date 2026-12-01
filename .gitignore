@@ -1,5 +1,8 @@
 .venv/
 __pycache__/
+examples/**/godot/.godot/
+examples/**/godot/bin/
+examples/**/godot/artifacts/
 *.py[cod]
 build/
 .env
