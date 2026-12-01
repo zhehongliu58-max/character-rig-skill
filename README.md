@@ -14,25 +14,45 @@ The automatic gait has been tested on full-body, right-facing human bipeds. [For
 
 ## Install the Codex skill
 
-Copy the entire [`character-rig`](character-rig) folder into your target project's `.agents/skills/` directory. In Codex, attach your full-body side-view image and invoke `$character-rig`. The skill can work with the image-generation tool available in your session or with locally supplied PNGs and masks. Set up Python and the Spine runtime using the checkout instructions below.
+Download **Source code (zip)** from [GitHub Releases](https://github.com/zhehongliu58-max/character-rig-skill/releases) and extract it, or clone this repository. Install Python 3.10 or newer and Node.js with npm. Keep the extracted repository available while using the skill.
 
-> 用 $character-rig 把这张人物侧视图做成可测试的游戏角色。
-
-[Codex skill installation reference](https://developers.openai.com/api/reference/cli)
-
-## Replay the Forest Scout locally
-
-Run from this repository root with Python 3.10 or newer and the development environment activated. The example uses saved images and needs no image-generation account for replay.
+From the extracted repository root, create and activate a virtual environment, then install the Python dependencies and the Spine runtime.
 
 ```sh
 python -m venv .venv
 ```
 
-Activate with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS or Linux, then run these commands.
+Activate with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS or Linux.
 
 ```sh
 python -m pip install -r requirements.txt
 npm install --prefix ./build/spine-runtime --ignore-scripts @esotericsoftware/spine-core@4.2.120
+```
+
+If PowerShell blocks activation, run `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` directly. Use `npm.cmd install` in place of `npm install` if PowerShell blocks `npm.ps1`.
+
+Copy the entire [`character-rig`](character-rig) folder to `.agents/skills/character-rig/`. To test quickly, use the extracted repository as the Codex project so `.venv` and `build/spine-runtime` are in the same workspace. To install in a different project, copy the skill there and keep the extracted repository accessible to Codex for Python, the Spine runtime, and the layout examples. The installed scripts are in `.agents/skills/character-rig/scripts/`.
+
+To install in the extracted repository with PowerShell, run:
+
+```powershell
+New-Item -ItemType Directory -Force .agents/skills | Out-Null
+Copy-Item -Recurse character-rig .agents/skills/
+```
+
+Open that project in Codex, attach one full-body, right-facing human side-view image, and send the following request. Use a Codex session with an image-generation tool when covered parts need to be redrawn. The skill can also use locally supplied PNGs and masks when available.
+
+> 用 $character-rig 把这张人物侧视图做成可测试的游戏角色。
+
+Open the generated `*-test.html` in a browser to try idle and walk. Use `*-spine.zip` for the editable skeleton, transparent parts and runtime atlas.
+
+[Codex skill installation reference](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+## Replay the Forest Scout locally
+
+Run from this repository root with the environment set up as described above. The example uses saved images and needs no image-generation account for replay.
+
+```sh
 python character-rig/scripts/build_rig.py examples/forest-scout/layout.json ./build/forest-scout
 node character-rig/scripts/capture_spine.mjs ./build/spine-runtime/node_modules/@esotericsoftware/spine-core/dist/index.js ./build/forest-scout/base ./build/forest-scout-motion.json walk
 python character-rig/scripts/review_spine.py ./build/forest-scout/base ./build/forest-scout-motion.json ./build/forest-scout-review --ground 44
